@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="img/whippet-crypt-banner.png" width="800" alt="PcapParser.py banner">
+  <img src="img/whippet-crypt-banner.png" width="800" alt="encryption study banner">
 </p>
 
 # Vigenère Cipher Utilities
