@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="img/whippet-crypt-banner.png" width="800" alt="PcapParser.py banner">
+</p>
+
 # Vigenère Cipher Utilities
 
 ![Version](https://img.shields.io/badge/version-2.0.0-blue)
