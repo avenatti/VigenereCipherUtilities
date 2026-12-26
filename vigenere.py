@@ -1,4 +1,4 @@
-#!/usr/bin/env python3.7
+#!/usr/bin/env python3
 # -------------------------------------------------------------------------------------------------
 # Encrypt, Decrypt, Crack,
 # -------------------------------------------------------------------------------------------------
@@ -18,114 +18,57 @@
 # DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, 
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 # -------------------------------------------------------------------------------------------------
-# import libraries
-import re
-import itertools
-from enum import Enum
-import freqAnalysis #!!! bja - not my code borrowed library for english frequencies under BSD
+# 2026.12.26 - v2.0: validate inputs, standard/legacy alignment, typed API,
+# return recovered keys, configurable period, and explicit operation errors.
+"""Educational Vigenere cipher; not suitable for protecting real data."""
+from enum import IntEnum
+from string import ascii_uppercase, ascii_letters
 
-alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' 
+__version__ = '2.0.0'
+alphabet = ascii_uppercase
 
-class Method:
-   """Enum to describe which requirement is being exercised"""
-   ENCRYPT = 1
-   DECRYPT = 2
-   CRACK = 3
- 
-def getIndexOne(x):
-   """Get the Item at index position one.
-   """
-   return x[1]
+class Method(IntEnum):
+    ENCRYPT = 1
+    DECRYPT = 2
+    CRACK = 3
 
-def compute_vigenere(t, k, m):
-   """Transform the supplied text and return the result.
-   Args:
-       text (str): The text to transform.
-       key (str): The key with which to apply the transformation.
-       want_decrypted (bool): Whether to encrypt (False) or decrypt (True).
-   """   
-   # holds the answer for t passed into compute_vigenere
-   answer = ""
-   tUp = t.upper()
-   kUp = k.upper()
-   # iterate through each character of text in t while comparing characters in SQUARE 
-   for i, c in enumerate(tUp):
-       # if character is not alpha skip and concatenate to answer
-       if c not in alphabet:
-           answer += c
-       # if not matching, find matching character    
-       else:
-           # get the index of the character in the alphabet
-           # get position based on text inbound
-           tindex = alphabet.index(c)
-           # get position based on key value
-           kindex = alphabet.index(kUp[i % len(kUp)])
-           # if m is 2 --> we are decrypting
-           if m == 2:
-               kindex *= -1
-           # concatenate character to answer outout based on alphabet index tool position    
-           answer += alphabet[(tindex + kindex) % len(alphabet)]
-   return answer
- 
-def crack_vigenere_key(t, n):
-   """Attempt to use frequncy to Crack the supplied cipher text and determine key. 
-      This function is not working 100% of the time and I cannot figure out why.
-      Basic Idea: 1. Get Nth letter chunk
-                  2. Do freq analysis
-                  3. Brute force keys 
-   Args:
-       t(str): Target text for encryption
-       n(int): Length of key
-   """
-   # Determine the most likely letters for each letter in the key.
-   answer = ""
-   tUp = t.upper()
-   # These inner lists are the scores lists.
-   allScores = []
-   # 1. Get Nth letter chunk
-   for nth in range(1, n + 1):
-      # returns every positional letter for each set of letters in key text
-      # remove non-letters from the message
-      tUp2 = re.compile('[^A-Z]').sub('', tUp.upper())
-      i = nth - 1
-      letters = []
-      # while items remain to iterate
-      while i < len(tUp2):
-         letters.append(tUp2[i])
-         i += n
-      positionalLetters = ''.join(letters)
-      # 2. Do freq analysis
-      scores = []
-      for key in alphabet:
-         dt = compute_vigenere(positionalLetters, key, Method.DECRYPT)
-         # using freqAnalysis library to assist
-         match = (key, freqAnalysis.englishFreqMatchScore(dt))
-         scores.append(match)
-      # Sort by match score
-      scores.sort(key=getIndexOne, reverse=True)
-      allScores.append(scores[:4])
-   # Try every combination of the most likely letters for each position
-   # 3. Brute force keys 
-   for indexes in itertools.product(range(4), repeat=n):
-      # Create a possible key from the letters in allFreqScores
-      key = ""
-      for i in range(n):
-         key += allScores[i][indexes[i]][0]
-      print("Most likey key is " + key)
-      break
-   return None
 
-def vigenere(t, k, m):
-   """Encrypt or Decrypt the supplied text and return the result.
-   Args:
-       t(str): Target text for encryption
-       k(str): Encryption key. Note: Use None for Crack.
-       m(int): Determines what action to take on the target text. Encrypt, Decrypt, Crack
-   """
-   # if encrypt/decrypt call compute_vigenere
-   if m == 1 or m == 2:
-       return compute_vigenere(t, k, m)
-   # if crack call crack_vigenere
-   elif m == 3:
-       # assignment says to assume period n = 3
-       return crack_vigenere_key(t, 3)
+def compute_vigenere(t: str, k: str, m: Method, *, legacy: bool = False,
+                     preserve_case: bool = False) -> str:
+    """Transform ASCII letters; standard alignment skips other characters."""
+    m = Method(m)
+    if m not in (Method.ENCRYPT, Method.DECRYPT):
+        raise ValueError('Expected ENCRYPT or DECRYPT')
+    if not isinstance(t, str):
+        raise TypeError('Text must be a string')
+    if not isinstance(k, str) or not k or any(c not in ascii_letters for c in k):
+        raise ValueError('Key must contain one or more ASCII letters only')
+    shifts = [ord(c) - 65 for c in k.upper()]
+    result = []
+    pos = 0
+    for i, c in enumerate(t):
+        if c not in ascii_letters:
+            result.append(c)
+            continue
+        shift = shifts[(i if legacy else pos) % len(shifts)]
+        if m == Method.DECRYPT:
+            shift = -shift
+        base = 97 if preserve_case and c.islower() else 65
+        result.append(chr(base + (ord(c.upper()) - 65 + shift) % 26))
+        pos += 1
+    return ''.join(result)
+
+
+def crack_vigenere_key(t: str, n: int, *, legacy: bool = False) -> str:
+    """Estimate a key of known length using English letter frequencies."""
+    from cryptanalysis import estimate_key
+    return estimate_key(t, n, legacy=legacy)
+
+
+def vigenere(t: str, k: str | None, m: Method, *, key_length: int = 3,
+             legacy: bool = False, preserve_case: bool = False) -> str:
+    """Dispatch an operation; CRACK returns an estimated key, not plaintext."""
+    m = Method(m)
+    if m == Method.CRACK:
+        return crack_vigenere_key(t, key_length, legacy=legacy)
+    return compute_vigenere(t, k, m, legacy=legacy, preserve_case=preserve_case)

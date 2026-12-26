@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "vigenere-cipher-utilities"
+version = "2.0.0"
+description = "Educational classical cryptography toolkit"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+authors = [{name = "Bernard Avenatti"}]
+[project.optional-dependencies]
+test = ["pytest>=7"]
+[project.scripts]
+vigenere-cli = "cli:main"
+[tool.setuptools]
+py-modules = ["vigenere", "freqAnalysis", "cryptanalysis", "cli", "vigenere_demo"]
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

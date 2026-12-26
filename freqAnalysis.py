@@ -1,80 +1,40 @@
-# Frequency Finder
-# https://raw.githubusercontent.com/asweigart/codebreaker/master/freqAnalysis.py (BSD Licensed)
-
-# frequency taken from http://en.wikipedia.org/wiki/Letter_frequency
-englishLetterFreq = {'E': 12.70, 'T': 9.06, 'A': 8.17, 'O': 7.51, 'I': 6.97, 'N': 6.75, 'S': 6.33, 'H': 6.09, 'R': 5.99, 'D': 4.25, 'L': 4.03, 'C': 2.78, 'U': 2.76, 'M': 2.41, 'W': 2.36, 'F': 2.23, 'G': 2.02, 'Y': 1.97, 'P': 1.93, 'B': 1.29, 'V': 0.98, 'K': 0.77, 'J': 0.15, 'X': 0.15, 'Q': 0.10, 'Z': 0.07}
+"""ASCII letter statistics for educational classical cryptography.
+2026.12.26 - v2.0: independently rewritten frequency helpers and chi-square.
+Historical attribution: original project used Al Sweigart's BSD-attributed
+Frequency Finder. Frequency reference values are retained from that version.
+"""
+from collections import Counter
+from string import ascii_uppercase, ascii_letters
+LETTERS = ascii_uppercase
 ETAOIN = 'ETAOINSHRDLCUMWFGYPBVKJXQZ'
-LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+englishLetterFreq = dict(zip(LETTERS, [8.17,1.29,2.78,4.25,12.70,2.23,2.02,6.09,6.97,.15,.77,4.03,2.41,6.75,7.51,1.93,.10,5.99,6.33,9.06,2.76,.98,2.36,.15,1.97,.07]))
 
 
-def getLetterCount(message):
-    # Returns a dictionary with keys of single letters and values of the
-    # count of how many times they appear in the message parameter.
-    letterCount = {'A': 0, 'B': 0, 'C': 0, 'D': 0, 'E': 0, 'F': 0, 'G': 0, 'H': 0, 'I': 0, 'J': 0, 'K': 0, 'L': 0, 'M': 0, 'N': 0, 'O': 0, 'P': 0, 'Q': 0, 'R': 0, 'S': 0, 'T': 0, 'U': 0, 'V': 0, 'W': 0, 'X': 0, 'Y': 0, 'Z': 0}
-
-    for letter in message.upper():
-        if letter in LETTERS:
-            letterCount[letter] += 1
-
-    return letterCount
+def getLetterCount(message: str) -> dict[str, int]:
+    counts = Counter(c.upper() for c in message if c in ascii_letters)
+    return {c: counts[c] for c in LETTERS}
 
 
-def getItemAtIndexZero(x):
-    return x[0]
+def getFrequencyOrder(message: str) -> str:
+    counts = getLetterCount(message)
+    return ''.join(sorted(LETTERS, key=lambda c: (-counts[c], -ETAOIN.index(c))))
 
 
-def getFrequencyOrder(message):
-    # Returns a string of the alphabet letters arranged in order of most
-    # frequently occurring in the message parameter.
-
-    # first, get a dictionary of each letter and its frequency count
-    letterToFreq = getLetterCount(message)
-
-    # second, make a dictionary of each frequency count to each letter(s)
-    # with that frequency
-    freqToLetter = {}
-    for letter in LETTERS:
-        if letterToFreq[letter] not in freqToLetter:
-            freqToLetter[letterToFreq[letter]] = [letter]
-        else:
-            freqToLetter[letterToFreq[letter]].append(letter)
-
-    # third, put each list of letters in reverse "ETAOIN" order, and then
-    # convert it to a string
-    for freq in freqToLetter:
-        freqToLetter[freq].sort(key=ETAOIN.find, reverse=True)
-        freqToLetter[freq] = ''.join(freqToLetter[freq])
-
-    # fourth, convert the freqToLetter dictionary to a list of tuple
-    # pairs (key, value), then sort them
-    freqPairs = list(freqToLetter.items())
-    freqPairs.sort(key=getItemAtIndexZero, reverse=True)
-
-    # fifth, now that the letters are ordered by frequency, extract all
-    # the letters for the final string
-    freqOrder = []
-    for freqPair in freqPairs:
-        freqOrder.append(freqPair[1])
-
-    return ''.join(freqOrder)
+def englishFreqMatchScore(message: str) -> int:
+    order = getFrequencyOrder(message)
+    return len(set(order[:6]) & set(ETAOIN[:6])) + len(set(order[-6:]) & set(ETAOIN[-6:]))
 
 
-def englishFreqMatchScore(message):
-    # Return the number of matches that the string in the message
-    # parameter has when its letter frequency is compared to English
-    # letter frequency. A "match" is how many of its six most frequent
-    # and six least frequent letters is among the six most frequent and
-    # six least frequent letters for English.
-    freqOrder = getFrequencyOrder(message)
+def chi_square(message: str) -> float:
+    counts = getLetterCount(message)
+    n = sum(counts.values())
+    if not n:
+        raise ValueError('At least one ASCII letter is required')
+    total = sum(englishLetterFreq.values())
+    return sum((counts[c] - n*p/total)**2/(n*p/total) for c,p in englishLetterFreq.items())
 
-    matchScore = 0
-    # Find how many matches for the six most common letters there are.
-    for commonLetter in ETAOIN[:6]:
-        if commonLetter in freqOrder[:6]:
-            matchScore += 1
-    # Find how many matches for the six least common letters there are.
-    for uncommonLetter in ETAOIN[-6:]:
-        if uncommonLetter in freqOrder[-6:]:
-            matchScore += 1
 
-    return matchScore
+def index_of_coincidence(message: str) -> float:
+    counts = getLetterCount(message)
+    n = sum(counts.values())
+    return sum(v*(v-1) for v in counts.values())/(n*(n-1)) if n > 1 else 0.0
